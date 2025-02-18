@@ -1,9 +1,10 @@
-#!/bin/python
+#!/usr/libexec/platform-python
 
 import sys, rpm
 import os, subprocess
 import traceback
 import argparse
+import re
 
 
 def localcompare(t1, t2):
@@ -24,6 +25,10 @@ def rpm_info(filename):
           (pkg, release) =  pkg.rsplit('-',1)
           (name, version) = pkg.rsplit('-',1)
           rpm_info[name] = (version, release)
+        except ValueError as e:
+          error_string = traceback.format_exc()
+          print("{}\n{}".format(info[0], error_string))
+          continue
         except Exception as e:
           error_string = traceback.format_exc()
           print(error_string)
