@@ -2,9 +2,56 @@
 
 import sys, rpm
 import os, subprocess
+import logging
 import traceback
 import argparse
 import re
+
+class CustomFormatter(logging.Formatter):
+    black =    "\x1b[30;1m"
+    grey =     "\x1b[30;0m"
+    red =      "\x1b[31;20m"
+    green =    "\x1b[32;20m"
+    yellow =   "\x1b[33;20m"
+    bright_red = "\x1b[91;1m"
+    bold_red = "\x1b[31;1m"
+    bold_green =    "\x1b[32;1m"
+    bold_yellow =   "\x1b[33;1m"
+    reset =    "\x1b[0m"
+
+    # format = "%(asctime)s - %(name)s - %(levelname)s - %(message)s (%(filename)s:%(lineno)d)"
+    format = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+
+    FORMATS = {
+        logging.DEBUG: black + format + reset,
+        logging.INFO: bold_green + format + reset,
+        logging.WARNING: bold_yellow + format + reset,
+        logging.ERROR: bright_red + format + reset,
+        logging.CRITICAL: bold_red + format + reset
+    }
+
+    def format(self, record):
+        log_fmt = self.FORMATS.get(record.levelno)
+        formatter = logging.Formatter(log_fmt)
+        return formatter.format(record)
+
+def start_logging(debug_level = False):
+    """This function sets up the logging configuration for the script and writes the log to /var/log/rhuicheck.log"""
+
+    logger = logging.getLogger(__name__)
+
+    console_handler = logging.StreamHandler()
+    color_formatter = CustomFormatter()
+    console_handler.setFormatter(color_formatter)
+    logger.addHandler(console_handler)
+    console_handler.setLevel(logging.INFO)
+
+    if debug_level:
+        console_handler.setLevel(logging.DEBUG)
+
+
+    logger.setLevel(logging.DEBUG)
+    return logger
 
 
 def localcompare(t1, t2):
@@ -26,12 +73,12 @@ def rpm_info(filename):
           (name, version) = pkg.rsplit('-',1)
           rpm_info[name] = (version, release)
         except ValueError as e:
-          error_string = traceback.format_exc()
-          print("{}\n{}".format(info[0], error_string))
+          # error_string = traceback.format_exc()
+          # logger.error("{}\n{}".format(info[0], error_string))
           continue
         except Exception as e:
           error_string = traceback.format_exc()
-          print(error_string)
+          logger.error(error_string)
           exit(1)
     f.close()
     return rpm_info
@@ -81,6 +128,7 @@ def compare_packages():
 if __name__ == '__main__':
 
     parser = argparse.ArgumentParser()
+    parser.add_argument('--debug','-d'       , action='store_true', help='Use DEBUG level')
     parser.add_argument('--newer-on-first'   , action='store_true', help='The packages newer on the first server will be printed')
     parser.add_argument('--only-on-first'    , action='store_true', help='Only the packages on the first server will be printed')
     parser.add_argument('--newer-on-second'  , action='store_true', help='The packages newer on the second server will be printed')
@@ -90,6 +138,8 @@ if __name__ == '__main__':
     parser.add_argument('file2'     , help='Filename containing the installed RPMs from the 1st sosreport')
   
     args = parser.parse_args()
+
+    logger = start_logging(args.debug)
 
     newer_on_first  = args.newer_on_first
     newer_on_second = args.newer_on_second
